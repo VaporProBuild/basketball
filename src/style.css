@@ -1,0 +1,33 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --red: #c8102e;
+  --red-dim: rgba(200, 16, 46, 0.35);
+  --bg: #080c14;
+  --bg-card: #0f1923;
+  --bg-header: #0a1020;
+  --border: #1a2540;
+  --text: #dde6f8;
+  --text-muted: #6b7fa8;
+  --text-dim: #3a4a68;
+  --gold: #ffc72c;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
