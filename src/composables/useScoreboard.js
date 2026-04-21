@@ -1,10 +1,12 @@
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, inject } from 'vue'
 
 export function useScoreboard(sport) {
   const games = ref([])
   const loading = ref(true)
   const error = ref(null)
   const lastUpdated = ref(null)
+
+  const refreshInterval = inject('refreshInterval', 5)
 
   async function fetchGames() {
     try {
@@ -26,7 +28,7 @@ export function useScoreboard(sport) {
 
   onMounted(() => {
     fetchGames()
-    intervalId = setInterval(fetchGames, 30_000)
+    intervalId = setInterval(fetchGames, refreshInterval * 1000)
   })
 
   onUnmounted(() => clearInterval(intervalId))

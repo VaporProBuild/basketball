@@ -1,7 +1,9 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { SPORTS } from './config/sports.js'
 import SportSection from './components/SportSection.vue'
+
+const REFRESH_INTERVAL = 5
 
 const activeSports = ref(new Set(SPORTS.map((s) => s.key)))
 
@@ -25,6 +27,40 @@ const gameDate = computed(() =>
     day: 'numeric',
   })
 )
+
+// ── Global refresh countdown ──────────────────────────────
+const countdown = ref(REFRESH_INTERVAL)
+const isUpdating = ref(false)
+
+// We track the epoch-ms of the next scheduled refresh so the countdown
+// stays perfectly in sync with the actual fetch intervals.
+let nextRefreshAt = Date.now() + REFRESH_INTERVAL * 1000
+let countdownTick = null
+
+function tickCountdown() {
+  const remaining = Math.ceil((nextRefreshAt - Date.now()) / 1000)
+  if (remaining <= 0) {
+    isUpdating.value = true
+    countdown.value = 0
+    nextRefreshAt = Date.now() + REFRESH_INTERVAL * 1000
+    // Brief flash of "Updating…" then reset
+    setTimeout(() => { isUpdating.value = false }, 600)
+  } else {
+    isUpdating.value = false
+    countdown.value = remaining
+  }
+}
+
+onMounted(() => {
+  tickCountdown()
+  countdownTick = setInterval(tickCountdown, 250)
+})
+
+onUnmounted(() => clearInterval(countdownTick))
+
+// Expose REFRESH_INTERVAL to SportSection children via provide
+import { provide } from 'vue'
+provide('refreshInterval', REFRESH_INTERVAL)
 </script>
 
 <template>
@@ -39,7 +75,30 @@ const gameDate = computed(() =>
             </span>
             <h1>Sports Scoreboard</h1>
           </div>
-          <span class="meta-date">{{ gameDate }}</span>
+          <div class="header-right">
+            <span class="meta-date">{{ gameDate }}</span>
+            <div class="refresh-timer" :class="{ 'refresh-timer--updating': isUpdating }">
+              <svg class="timer-ring" viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="timer-ring__bg" cx="18" cy="18" r="15" />
+                <circle
+                  class="timer-ring__arc"
+                  cx="18" cy="18" r="15"
+                  :style="{
+                    strokeDashoffset: isUpdating
+                      ? 0
+                      : (1 - countdown / REFRESH_INTERVAL) * 94.25
+                  }"
+                />
+              </svg>
+              <div class="timer-text">
+                <span v-if="isUpdating" class="timer-label timer-label--updating">↻</span>
+                <template v-else>
+                  <span class="timer-seconds">{{ countdown }}</span>
+                  <span class="timer-label">sec</span>
+                </template>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="sport-filters" role="group" aria-label="Sport filters">
@@ -151,9 +210,92 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .meta-date {
   font-size: 0.82rem;
   color: var(--text-muted);
+}
+
+/* ── Refresh countdown ───────────────────────────────────── */
+.refresh-timer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+
+.timer-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.timer-ring__bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 3;
+}
+
+.timer-ring__arc {
+  fill: none;
+  stroke: #ff3a55;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 94.25;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.22s linear;
+}
+
+.refresh-timer--updating .timer-ring__arc {
+  stroke: #4caf88;
+  transition: none;
+}
+
+.timer-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  gap: 1px;
+}
+
+.timer-seconds {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.timer-label {
+  font-size: 0.5rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.timer-label--updating {
+  font-size: 1rem;
+  color: #4caf88;
+  font-size: 1.1rem;
+  animation: spin-once 0.5s ease;
+}
+
+@keyframes spin-once {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* ── Sport filter pills ──────────────────────────────────── */
